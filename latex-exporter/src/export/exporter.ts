@@ -5,8 +5,9 @@
  * pandoc-orchestration logic lives in `lavatex-core` (`../../../src` in
  * this repo), not here.
  *
- * pandoc (and latexmk, for PDFs) run either locally (desktop) or on the
- * user's remote toolchain (`../remote/`) — the only way on mobile.
+ * pandoc (and latexmk, for PDFs) run locally (desktop), or — only in builds
+ * with the remoteCompilation flag (features.json) — on the user's remote
+ * toolchain (`../remote/`).
  */
 import { normalizePath, Platform, type App, type TFile } from "obsidian";
 
@@ -166,17 +167,33 @@ export async function buildDocument(
 	const folder = file.parent?.path ?? "/";
 	const texPath = siblingPath(file, "tex");
 
-	if (!env.remote) {
-		const cwd = absolutePath(app, folder);
-		await writeText(app, texPath, await convert(nativePandocBackend(), cwd));
-		if (!wantPdf) return texPath;
-		env.onProgress("Compiling PDF…");
-		const pdfAbsolute = await compileToPdf({ texPath: absolutePath(app, texPath), cwd, engine: env.engine });
-		await openInDefaultApp(pdfAbsolute);
-		return siblingPath(file, "pdf");
+	if (FEATURES.remoteCompilation && env.remote) {
+		return buildDocumentRemotely(env, env.remote, file, folder, texPath, wantPdf, convert);
 	}
 
-	const remote = env.remote;
+	const cwd = absolutePath(app, folder);
+	await writeText(app, texPath, await convert(nativePandocBackend(), cwd));
+	if (!wantPdf) return texPath;
+	env.onProgress("Compiling PDF…");
+	const pdfAbsolute = await compileToPdf({ texPath: absolutePath(app, texPath), cwd, engine: env.engine });
+	await openInDefaultApp(pdfAbsolute);
+	return siblingPath(file, "pdf");
+}
+
+/**
+ * `buildDocument` on the user's remote toolchain. Only referenced behind the
+ * remoteCompilation build flag, so a build without it does not contain it.
+ */
+async function buildDocumentRemotely(
+	env: ExportEnv,
+	remote: RemoteToolchain,
+	file: TFile,
+	folder: string,
+	texPath: string,
+	wantPdf: boolean,
+	convert: (backend: PandocBackend, cwd?: string) => Promise<string>,
+): Promise<string> {
+	const { app } = env;
 	let result: RemoteResult | undefined;
 	const remoteBackend: PandocBackend = {
 		async convert(input) {

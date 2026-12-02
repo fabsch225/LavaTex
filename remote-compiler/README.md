@@ -1,6 +1,11 @@
 # Remote compilation (Obsidian mobile)
 
-Obsidian on Android and iOS can't run `pandoc` or `latexmk`, so on mobile the
+> **Not in released builds.** Remote compilation is untested and switched
+> off by the `remoteCompilation` build flag (`latex-exporter/features.json`).
+> To use it, build the plugin yourself:
+> `cd latex-exporter && LAVATEX_FEATURES=remoteCompilation=true npm run build`.
+
+Obsidian on Android and iOS can't run `pandoc` or `latexmk`, so on mobile
 LavaTex sends each export to a **toolchain you own**. It runs pandoc,
 pandoc-crossref and latexmk there, and the plugin writes `<note>.tex` and
 `<note>.pdf` back into your vault next to the note, the same as on desktop.

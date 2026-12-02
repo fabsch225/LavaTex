@@ -72,33 +72,35 @@ Run `lavatex-core`'s own unit tests with `npm test` from the repo root.
    - or [Tectonic](https://tectonic-typesetting.github.io/)
      (`brew install tectonic`), a small XeTeX-based engine that downloads
      only the packages a document uses, on first use.
-5. **Mobile (Android/iOS), or desktop without a local TeX install:** turn
-   on *Remote compilation* under Settings → LavaTex → Features. Steps 3–4
-   are then replaced by a remote toolchain you own — a private GitHub repo
-   running a GitHub Actions workflow (default), or a private Google Cloud
-   Run service. Setup guide: [`remote-compiler/README.md`](remote-compiler/README.md).
-   Without it, mobile offers only the pandoc-free commands (plain Markdown
-   export, editing commands).
+5. **Mobile (Android/iOS):** the published plugin offers the pandoc-free
+   commands there (plain Markdown export, editing commands). LaTeX/PDF
+   export needs the desktop app.
 
 **Releasing:** bump `version` in the root `manifest.json` (and add it to
 `versions.json`); on push to `main`, `.github/workflows/release.yml` builds,
 tests, lints and publishes the release with that exact tag.
 
-### Features
+### Feature flags (for developers)
 
-Every feature can be switched off under Settings → LavaTex → Features; its
-commands then disappear from the command palette:
+Features are switched at **build time** in
+[`latex-exporter/features.json`](latex-exporter/features.json), not in the
+plugin's settings. esbuild replaces every `FEATURES.x` with a literal, so a
+disabled feature's code is not in `main.js` at all. Released builds use the
+file as committed:
 
-| Feature | Default |
+| Flag | Released |
 |---|---|
-| LaTeX export (needs pandoc; always available on desktop) | on |
-| PDF export | on |
-| Project export (notes with `chapters:`) | on |
-| Plain Markdown export (no pandoc, works on mobile) | on |
-| Clean up command | on |
-| Editing commands (labels, references, ∎, raw LaTeX) | on |
-| Macros in notes (MathJax preview of `macros:` / inline `\newcommand`) | on |
-| Remote compilation | **off** |
+| `pdfExport` — PDF commands | on |
+| `projectExport` — commands for notes with `chapters:` | on |
+| `markdownExport` — plain Markdown export (no pandoc, works on mobile) | on |
+| `cleanUp` — Clean up command | on |
+| `editingCommands` — labels, references, ∎, raw LaTeX | on |
+| `mathMacros` — MathJax preview of `macros:` / inline `\newcommand` | on |
+| `remoteCompilation` — GitHub Actions / Cloud Run backend (untested) | **off** |
+
+For a local build with different flags:
+`LAVATEX_FEATURES=remoteCompilation=true npm run build` (in `latex-exporter/`).
+The build prints the flags it used.
 
 ### Works without other plugins
 
@@ -113,11 +115,9 @@ shows as a plain callout and a tikz block as code, and the export is the same.
 - **External programs:** LaTeX/PDF export runs `pandoc`, `pandoc-crossref`
   and `latexmk` or `tectonic` from your `PATH` (desktop only). The exported
   PDF is opened with your system's default viewer.
-- **Network:** none by default. Only if you turn on *Remote compilation*
-  does the plugin send the exported note, its LaTeX and its images to the
-  GitHub repository or Google Cloud Run service **you** configure, using
-  credentials kept in Obsidian's secret storage. Tectonic downloads LaTeX
-  packages on first use.
+- **Network:** the plugin makes no network requests. (Tectonic, if you
+  pick it as LaTeX engine, downloads LaTeX packages on first use.) The
+  remote-compilation code is not part of released builds.
 - **Files:** exports are written next to the note in your vault (`.tex`,
   `.pdf`, `.md`); *Clean up* moves them to the trash.
 - No telemetry, no ads, no account required.

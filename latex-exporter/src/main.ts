@@ -7,10 +7,8 @@ import { type ExportEnv, exportNote, exportNoteToMarkdown, readWithDefaults } fr
 import { obsidianNoteReader } from "./export/obsidianNoteReader";
 import { exportProject } from "./export/project";
 import { registerMathMacros } from "./obsidian-math/mathJaxMacros";
-import { CloudRunToolchain } from "./remote/cloudRun";
-import { GitHubActionsToolchain } from "./remote/githubActions";
-import type { RemoteToolchain } from "./remote/types";
-import { DEFAULT_FEATURES, DEFAULT_SETTINGS, type FeatureToggles, type LatexExporterSettings, LatexExporterSettingTab } from "./settings";
+import { createRemoteToolchain } from "./remote";
+import { DEFAULT_SETTINGS, type LatexExporterSettings, LatexExporterSettingTab } from "./settings";
 import { PromptModal } from "./ui/PromptModal";
 import { ReferenceSuggestModal } from "./ui/ReferenceSuggestModal";
 
@@ -21,14 +19,14 @@ export default class LatexExporterPlugin extends Plugin {
 
 	async onload(): Promise<void> {
 		const saved = (await this.loadData()) as Partial<LatexExporterSettings> | null;
-		this.settings = { ...DEFAULT_SETTINGS, ...saved, features: { ...DEFAULT_FEATURES, ...saved?.features } };
+		this.settings = { ...DEFAULT_SETTINGS, ...saved };
 		this.addSettingTab(new LatexExporterSettingTab(this.app, this));
 
 		this.addCommand({
 			id: "export-note-to-latex",
 			name: "Export current note to LaTeX",
 			checkCallback: (checking: boolean) => {
-				if (!(this.canCompile())) return false;
+				if (!this.canCompile()) return false;
 				const file = this.app.workspace.getActiveFile();
 				if (!file || file.extension !== "md") {
 					return false;
@@ -65,7 +63,7 @@ export default class LatexExporterPlugin extends Plugin {
 			id: "export-note-to-pdf",
 			name: "Export current note to PDF",
 			checkCallback: (checking: boolean) => {
-				if (!(this.canCompile() && this.on("pdfExport"))) return false;
+				if (!(this.canCompile() && FEATURES.pdfExport)) return false;
 				const file = this.app.workspace.getActiveFile();
 				if (!file || file.extension !== "md") {
 					return false;
@@ -81,7 +79,7 @@ export default class LatexExporterPlugin extends Plugin {
 			id: "export-project-to-latex",
 			name: "Export project to LaTeX",
 			checkCallback: (checking: boolean) => {
-				if (!(this.canCompile() && this.on("projectExport"))) return false;
+				if (!(this.canCompile() && FEATURES.projectExport)) return false;
 				const file = this.app.workspace.getActiveFile();
 				if (!file || file.extension !== "md") {
 					return false;
@@ -101,7 +99,7 @@ export default class LatexExporterPlugin extends Plugin {
 			id: "export-project-to-pdf",
 			name: "Export project to PDF",
 			checkCallback: (checking: boolean) => {
-				if (!(this.canCompile() && this.on("projectExport") && this.on("pdfExport"))) return false;
+				if (!(this.canCompile() && FEATURES.projectExport && FEATURES.pdfExport)) return false;
 				const file = this.app.workspace.getActiveFile();
 				if (!file || file.extension !== "md") {
 					return false;
@@ -121,7 +119,7 @@ export default class LatexExporterPlugin extends Plugin {
 			id: "export-note-to-markdown",
 			name: "Export plain Markdown",
 			checkCallback: (checking: boolean) => {
-				if (!(this.on("markdownExport"))) return false;
+				if (!FEATURES.markdownExport) return false;
 				const file = this.app.workspace.getActiveFile();
 				if (!file || file.extension !== "md") {
 					return false;
@@ -137,7 +135,7 @@ export default class LatexExporterPlugin extends Plugin {
 			id: "clean-up",
 			name: "Clean up",
 			checkCallback: (checking: boolean) => {
-				if (!(this.on("cleanUp"))) return false;
+				if (!FEATURES.cleanUp) return false;
 				const file = this.app.workspace.getActiveFile();
 				if (!file || file.extension !== "md") {
 					return false;
@@ -215,31 +213,26 @@ export default class LatexExporterPlugin extends Plugin {
 		});
 	}
 
-	/** Registers an editor command that only exists while "Editing commands" is on. */
+	/** Registers an editor command gated by the editingCommands build flag. */
 	private addEditingCommand(id: string, name: string, run: (editor: Editor) => void | Promise<void>): void {
 		this.addCommand({
 			id,
 			name,
 			editorCheckCallback: (checking, editor) => {
-				if (!this.on("editingCommands")) return false;
+				if (!FEATURES.editingCommands) return false;
 				if (!checking) void run(editor);
 				return true;
 			},
 		});
 	}
 
-	/** Whether a feature toggle is on. */
-	private on(feature: keyof FeatureToggles): boolean {
-		return this.settings.features[feature];
-	}
-
 	/** pandoc runs locally on desktop; mobile can only compile remotely. */
 	private canCompile(): boolean {
-		return Platform.isDesktopApp || this.on("remoteCompilation");
+		return Platform.isDesktopApp || FEATURES.remoteCompilation;
 	}
 
 	private async refreshMathMacros(file: TFile): Promise<void> {
-		if (!this.on("mathMacros")) return;
+		if (!FEATURES.mathMacros) return;
 		const body = await this.app.vault.cachedRead(file);
 		let resolved: string;
 		try {
@@ -270,17 +263,14 @@ export default class LatexExporterPlugin extends Plugin {
 		await this.saveData(this.settings);
 	}
 
-	remoteToolchain(): RemoteToolchain {
-		return this.settings.remoteBackend === "cloudrun"
-			? new CloudRunToolchain(this.app, () => this.settings)
-			: new GitHubActionsToolchain(this.app, () => this.settings);
-	}
-
 	private exportEnv(notice: Notice): ExportEnv {
-		const remote = this.on("remoteCompilation") && (!Platform.isDesktopApp || this.settings.compileMode === "remote");
+		const remote =
+			FEATURES.remoteCompilation && (!Platform.isDesktopApp || this.settings.compileMode === "remote")
+				? createRemoteToolchain(this.app, () => this.settings)
+				: undefined;
 		return {
 			app: this.app,
-			remote: remote ? this.remoteToolchain() : undefined,
+			remote,
 			engine: this.settings.latexEngine,
 			defaultFrontmatterNote: this.settings.defaultFrontmatterNote,
 			onProgress: (message) => notice.setMessage(message),
