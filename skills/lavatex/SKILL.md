@@ -1,6 +1,6 @@
 ---
 name: lavatex
-description: Write and edit mathematical documents as Obsidian notes in LavaTex syntax — the Markdown superset the LavaTex "LaTeX Exporter" plugin turns into production LaTeX/PDF (theorem blocks opened by a bold word and closed by ∎, {#labels} with [#label]/[@eq:x] references, &[[Source]] citations, YAML-frontmatter preamble/macros/theorems, tikz blocks, multi-chapter projects). Use whenever the user asks to write, draft, transcribe, convert (e.g. from LaTeX or a PDF), extend or fix a note, paper, seminar paper, lecture notes or thesis chapter in a LavaTex/Obsidian vault — or when a vault's notes already use **Theorem** … ∎ blocks or &[[...]] citations.
+description: Write and edit mathematical documents as Obsidian notes in LavaTex syntax — the Markdown superset the LavaTex plugin turns into production LaTeX/PDF (theorem blocks opened by a bold word and closed by ∎, {#labels} with [#label]/[@eq:x] references, &[[Source]] citations, YAML-frontmatter preamble/macros/theorems, tikz blocks, multi-chapter projects). Use whenever the user asks to write, draft, transcribe, convert (e.g. from LaTeX or a PDF), extend or fix a note, paper, seminar paper, lecture notes or thesis chapter in a LavaTex/Obsidian vault — or when a vault's notes already use **Theorem** … ∎ blocks or &[[...]] citations.
 ---
 
 # Writing documents in LavaTex
@@ -233,7 +233,7 @@ node <skill-dir>/scripts/check_note.mjs <vault-dir> <note-path-relative-to-vault
 ```
 
 If the user set a **Default frontmatter** note in the plugin settings
-(`<vault>/.obsidian/plugins/latex-exporter/data.json`,
+(`<vault>/.obsidian/plugins/lavatex/data.json`,
 `defaultFrontmatterNote`), pass it as `--defaults`: its fields fill in
 whatever the note doesn't set, and the title defaults to the file name.
 

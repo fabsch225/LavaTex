@@ -46,35 +46,81 @@ Run `lavatex-core`'s own unit tests with `npm test` from the repo root.
 
 ## Install
 
-1. Every push to `main` publishes a [GitHub release](https://github.com/fabsch225/LavaTex/releases)
-   of the plugin (`.github/workflows/release.yml`). To install or update
-   it, put [`update-lavatex.sh`](latex-exporter/update-lavatex.sh) (also
-   attached to every release) in your vault's root folder and run
-   `sh update-lavatex.sh` — it downloads the newest release into
-   `.obsidian/plugins/latex-exporter/`, keeping your plugin settings. Then
-   enable (or reload) the plugin in Obsidian's community plugins list.
+1. **From Obsidian:** Settings → Community plugins → Browse → search
+   "LavaTex" (once the plugin is listed in the community directory).
+2. **Manually / without the directory:** put
+   [`update-lavatex.sh`](latex-exporter/update-lavatex.sh) (also attached
+   to every release) in your vault's root folder and run
+   `sh update-lavatex.sh`. It downloads the newest
+   [release](https://github.com/fabsch225/LavaTex/releases) into
+   `.obsidian/plugins/lavatex/`, keeping your settings (and copying them
+   once from `.obsidian/plugins/latex-exporter/`, the plugin's id before
+   0.3.0). Then enable (or reload) the plugin.
 
-   From source instead: `cd latex-exporter && npm install && npm run build`,
-   then copy `latex-exporter/` (manifest.json, main.js, pandoc/) into
-   `<vault>/.obsidian/plugins/`.
-2. Release versions are `<major>.<minor>` from `latex-exporter/manifest.json`
-   plus the commit count as patch — bump major/minor there by hand for
-   bigger changes.
+   From source: `npm install && npm run build` at the repo root (builds
+   lavatex-core), then `cd latex-exporter && npm install && npm run build`,
+   and copy `latex-exporter/main.js`, the root `manifest.json` and
+   `styles.css` into `<vault>/.obsidian/plugins/lavatex/`. The pandoc
+   template and Lua filter (`latex-exporter/pandoc/`) are bundled into
+   `main.js`.
 3. Requires `pandoc` and `pandoc-crossref` on `PATH`
    (`brew install pandoc pandoc-crossref`).
 4. "Export current note to PDF" additionally requires a LaTeX engine on
-   `PATH`, picked under Settings → LaTeX Exporter → *LaTeX engine*:
+   `PATH`, picked under Settings → LavaTex → *LaTeX engine*:
    - `latexmk` (default, pdfLaTeX) from a LaTeX distribution, e.g.
      `brew install --cask mactex-no-gui`, or any TeX Live/MiKTeX install;
    - or [Tectonic](https://tectonic-typesetting.github.io/)
      (`brew install tectonic`), a small XeTeX-based engine that downloads
      only the packages a document uses, on first use.
-5. **Mobile (Android/iOS), or desktop without a local TeX install:** steps
-   3–4 are replaced by a remote toolchain you own — a private GitHub repo
-   running a GitHub Actions workflow (default), or a private Google Cloud
-   Run service. Setup guide: [`remote-compiler/README.md`](remote-compiler/README.md).
-   The plugin folder (`manifest.json`, `main.js`, `pandoc/`) has to reach
-   the phone's vault too, e.g. via Obsidian Sync or your usual vault sync.
+5. **Mobile (Android/iOS):** the published plugin offers the pandoc-free
+   commands there (plain Markdown export, editing commands). LaTeX/PDF
+   export needs the desktop app.
+
+**Releasing:** bump `version` in the root `manifest.json` (and add it to
+`versions.json`); on push to `main`, `.github/workflows/release.yml` builds,
+tests, lints and publishes the release with that exact tag.
+
+### Feature flags (for developers)
+
+Features are switched at **build time** in
+[`latex-exporter/features.json`](latex-exporter/features.json), not in the
+plugin's settings. esbuild replaces every `FEATURES.x` with a literal, so a
+disabled feature's code is not in `main.js` at all. Released builds use the
+file as committed:
+
+| Flag | Released |
+|---|---|
+| `pdfExport` — PDF commands | on |
+| `projectExport` — commands for notes with `chapters:` | on |
+| `markdownExport` — plain Markdown export (no pandoc, works on mobile) | on |
+| `cleanUp` — Clean up command | on |
+| `editingCommands` — labels, references, ∎, raw LaTeX | on |
+| `mathMacros` — MathJax preview of `macros:` / inline `\newcommand` | on |
+| `remoteCompilation` — GitHub Actions / Cloud Run backend (untested) | **off** |
+
+For a local build with different flags:
+`LAVATEX_FEATURES=remoteCompilation=true npm run build` (in `latex-exporter/`).
+The build prints the flags it used.
+
+### Works without other plugins
+
+LavaTex depends on no other plugin. Callouts (`> [!theorem] …`) and
+` ```tikz ` blocks are converted by lavatex-core itself during export.
+Plugins such as a callout manager, obsidian-tikzjax or a ∎ renderer only
+change how the note *looks* inside Obsidian; without them a custom callout
+shows as a plain callout and a tikz block as code, and the export is the same.
+
+### Disclosures
+
+- **External programs:** LaTeX/PDF export runs `pandoc`, `pandoc-crossref`
+  and `latexmk` or `tectonic` from your `PATH` (desktop only). The exported
+  PDF is opened with your system's default viewer.
+- **Network:** the plugin makes no network requests. (Tectonic, if you
+  pick it as LaTeX engine, downloads LaTeX packages on first use.) The
+  remote-compilation code is not part of released builds.
+- **Files:** exports are written next to the note in your vault (`.tex`,
+  `.pdf`, `.md`); *Clean up* moves them to the trash.
+- No telemetry, no ads, no account required.
 
 ## Claude skill
 
@@ -306,7 +352,7 @@ doesn't resolve is an export error.
 
 #### Default frontmatter
 
-Settings → LaTeX Exporter → **Default frontmatter** names a note (e.g.
+Settings → LavaTex → **Default frontmatter** names a note (e.g.
 `Util/Default frontmatter.md`) whose frontmatter every export falls back
 on: any field the exported note doesn't set itself — preamble, theorems,
 macros, author, layout — comes from there, its `[[links]]` resolved from the
@@ -600,15 +646,3 @@ intended.
 - Theorem/lemma labels use hyphens (`thm-weier`), not colons (`thm:weier`) —
   a holdover from when labels were Obsidian block-references (which don't
   allow colons); kept for consistency even though that's no longer required.
-
-## callout-manager/ (unused, kept for reference)
-
-An earlier version of this system wrote theorem-like blocks as Obsidian
-callouts (`> [!theorem] ...`) and `callout-manager/` is a fork of
-[eth-p/obsidian-callout-manager](https://github.com/eth-p/obsidian-callout-manager)
-pre-seeded with presets for that. Callouts turned out to be unpleasant to
-edit (every line needs a `>` prefix, which fights multi-line math and
-copy/paste), so the bold-statement syntax above became the primary one;
-callouts are still exported the same way, but this plugin is no longer
-installed in the vault. The fork is left in this repo in
-case it's useful for something else later; delete `callout-manager/` if not.

@@ -79,7 +79,7 @@ Done.
   Service URL:  $URL
   Client key:   $KEY_FILE
 
-In Obsidian: Settings -> LaTeX Exporter
+In Obsidian: Settings -> LavaTex
   - Remote backend: Google Cloud Run
   - paste the Service URL
   - create a secret and paste the *entire* contents of the key file into it

@@ -20,8 +20,7 @@ export class PromptModal extends Modal {
 	}
 
 	onOpen(): void {
-		const input = this.contentEl.createEl("input", { type: "text" });
-		input.style.width = "100%";
+		const input = this.contentEl.createEl("input", { type: "text", cls: "lavatex-prompt-input" });
 		if (this.options.placeholder) {
 			input.placeholder = this.options.placeholder;
 		}
@@ -36,10 +35,8 @@ export class PromptModal extends Modal {
 		});
 		input.focus();
 
-		const buttonRow = this.contentEl.createDiv();
-		buttonRow.style.marginTop = "1em";
-		buttonRow.style.textAlign = "right";
-		const submitButton = buttonRow.createEl("button", { text: this.options.submitLabel ?? "Insert" });
+		const buttonRow = this.contentEl.createDiv({ cls: "modal-button-container" });
+		const submitButton = buttonRow.createEl("button", { text: this.options.submitLabel ?? "Insert", cls: "mod-cta" });
 		submitButton.addEventListener("click", () => this.submit());
 	}
 

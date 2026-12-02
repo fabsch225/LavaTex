@@ -1,0 +1,10 @@
+{
+	"//": "Build-time feature flags for developers, not user settings. A disabled feature's code is left out of main.js. Override for a local build: LAVATEX_FEATURES=remoteCompilation=true npm run build",
+	"remoteCompilation": false,
+	"pdfExport": true,
+	"projectExport": true,
+	"markdownExport": true,
+	"cleanUp": true,
+	"editingCommands": true,
+	"mathMacros": true
+}

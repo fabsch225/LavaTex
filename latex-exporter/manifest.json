@@ -1,9 +1,0 @@
-{
-	"id": "latex-exporter",
-	"name": "LaTeX Exporter",
-	"version": "0.2.0",
-	"minAppVersion": "1.11.4",
-	"description": "Export a note to production-ready LaTeX via pandoc + pandoc-crossref.",
-	"author": "Fabian Schuller",
-	"isDesktopOnly": false
-}

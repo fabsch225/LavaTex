@@ -1,20 +1,25 @@
 {
 	"name": "latex-exporter",
-	"version": "0.2.0",
-	"description": "Export a note to production-ready LaTeX via pandoc + pandoc-crossref.",
+	"version": "0.3.0",
+	"description": "Export notes and multi-chapter projects to production-ready LaTeX and PDF via pandoc and pandoc-crossref.",
 	"private": true,
 	"type": "module",
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
-		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production"
+		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+		"lint": "eslint ."
 	},
 	"dependencies": {
 		"lavatex-core": "file:.."
 	},
 	"devDependencies": {
+		"@eslint/js": "^10.0.1",
 		"@types/node": "^20.0.0",
 		"esbuild": "^0.23.0",
+		"eslint": "^10.16.0",
+		"eslint-plugin-obsidianmd": "^0.6.0",
 		"obsidian": "^1.5.0",
-		"typescript": "^5.5.0"
+		"typescript": "^5.5.0",
+		"typescript-eslint": "^8.74.0"
 	}
 }

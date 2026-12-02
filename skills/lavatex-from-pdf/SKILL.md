@@ -50,7 +50,7 @@ renders every page to `page-N.png` and extracts raster images to `img-NNN.png`.
 ## 2. Learn the vault
 
 Do what the `lavatex` skill's Workflow says. Also read
-`<vault>/.obsidian/plugins/latex-exporter/data.json`: if
+`<vault>/.obsidian/plugins/lavatex/data.json`: if
 `defaultFrontmatterNote` is set, that note's fields apply to every
 export. Then the new note only needs what differs (title, date, its own
 environments). Watch for:

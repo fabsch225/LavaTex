@@ -5,8 +5,9 @@
  * pandoc-orchestration logic lives in `lavatex-core` (`../../../src` in
  * this repo), not here.
  *
- * pandoc (and latexmk, for PDFs) run either locally (desktop) or on the
- * user's remote toolchain (`../remote/`) — the only way on mobile.
+ * pandoc (and latexmk, for PDFs) run locally (desktop), or — only in builds
+ * with the remoteCompilation flag (features.json) — on the user's remote
+ * toolchain (`../remote/`).
  */
 import { normalizePath, Platform, type App, type TFile } from "obsidian";
 
@@ -23,13 +24,13 @@ import {
 } from "lavatex-core";
 
 import type { RemoteResult, RemoteToolchain } from "../remote/types";
+import luaFilter from "../../pandoc/theorems.lua";
+import template from "../../pandoc/template.latex";
 import { obsidianNoteReader } from "./obsidianNoteReader";
 import { absolutePath, siblingPath } from "./paths";
 
 export interface ExportEnv {
 	app: App;
-	/** Vault-relative plugin folder (`manifest.dir`), where pandoc/ lives. */
-	pluginDir: string;
 	/** Set to compile remotely; undefined means the local toolchain. */
 	remote?: RemoteToolchain;
 	engine: LatexEngine;
@@ -49,9 +50,8 @@ export async function readWithDefaults(app: App, file: TFile, defaultFrontmatter
 	return applyDefaultFrontmatter(obsidianNoteReader(app), file, await app.vault.read(file), template);
 }
 
-export async function readLatexAssets(env: ExportEnv): Promise<LatexAssets> {
-	const read = (name: string) => env.app.vault.adapter.read(normalizePath(`${env.pluginDir}/pandoc/${name}`));
-	const [template, luaFilter] = await Promise.all([read("template.latex"), read("theorems.lua")]);
+/** The LaTeX template and Lua filter, bundled into main.js at build time (see pandoc/). */
+export function latexAssets(): LatexAssets {
 	return { template, luaFilter };
 }
 
@@ -167,17 +167,33 @@ export async function buildDocument(
 	const folder = file.parent?.path ?? "/";
 	const texPath = siblingPath(file, "tex");
 
-	if (!env.remote) {
-		const cwd = absolutePath(app, folder);
-		await writeText(app, texPath, await convert(nativePandocBackend(), cwd));
-		if (!wantPdf) return texPath;
-		env.onProgress("Compiling PDF…");
-		const pdfAbsolute = await compileToPdf({ texPath: absolutePath(app, texPath), cwd, engine: env.engine });
-		await openInDefaultApp(pdfAbsolute);
-		return siblingPath(file, "pdf");
+	if (FEATURES.remoteCompilation && env.remote) {
+		return buildDocumentRemotely(env, env.remote, file, folder, texPath, wantPdf, convert);
 	}
 
-	const remote = env.remote;
+	const cwd = absolutePath(app, folder);
+	await writeText(app, texPath, await convert(nativePandocBackend(), cwd));
+	if (!wantPdf) return texPath;
+	env.onProgress("Compiling PDF…");
+	const pdfAbsolute = await compileToPdf({ texPath: absolutePath(app, texPath), cwd, engine: env.engine });
+	await openInDefaultApp(pdfAbsolute);
+	return siblingPath(file, "pdf");
+}
+
+/**
+ * `buildDocument` on the user's remote toolchain. Only referenced behind the
+ * remoteCompilation build flag, so a build without it does not contain it.
+ */
+async function buildDocumentRemotely(
+	env: ExportEnv,
+	remote: RemoteToolchain,
+	file: TFile,
+	folder: string,
+	texPath: string,
+	wantPdf: boolean,
+	convert: (backend: PandocBackend, cwd?: string) => Promise<string>,
+): Promise<string> {
+	const { app } = env;
 	let result: RemoteResult | undefined;
 	const remoteBackend: PandocBackend = {
 		async convert(input) {
@@ -205,7 +221,7 @@ export async function buildDocument(
 export async function exportNote(env: ExportEnv, file: TFile, wantPdf: boolean): Promise<string> {
 	const reader = obsidianNoteReader(env.app);
 	const rawText = await readWithDefaults(env.app, file, env.defaultFrontmatterNote);
-	const assets = await readLatexAssets(env);
+	const assets = latexAssets();
 	return buildDocument(env, file, wantPdf, (backend, cwd) =>
 		coreExportNoteToLatex(reader, file, rawText, backend, assets, cwd),
 	);
