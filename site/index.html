@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LavaTex: write mathematics in Obsidian, export real LaTeX</title>
+<meta name="description" content="An Obsidian plugin for writing mathematics in plain Markdown notes and exporting them to clean, numbered, cross-referenced LaTeX and PDF via pandoc and pandoc-crossref.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* Archivo and Martian Mono (SIL Open Font License), served from this site */
+  @font-face { font-family: "Archivo"; src: url(fonts/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+  @font-face { font-family: "Martian Mono"; src: url(fonts/martian-mono.woff2) format("woff2"); font-weight: 100 800; font-stretch: 75% 112.5%; font-display: swap; }
+  :root {
+    --orange: #ee4b2b;
+    --black: #000;
+    --white: #fff;
+    --green: #a6f36a;
+    --rule: #dcdce2;
+    --ink: #1e1e1e;
+    --r: 32px;           /* ruling: everything on the paper sits on these lines */
+    --gut: clamp(16px, 4vw, 56px);
+    --max: 1280px;
+    --serif: "Latin Modern Roman", "CMU Serif", "Computer Modern Serif", Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--white); color: var(--black); font: 450 17px/1.5 "Archivo", system-ui, sans-serif; font-stretch: 100%; }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 var(--gut); }
+  code { font: 500 .88em "Martian Mono", ui-monospace, monospace; font-stretch: 88%; }
+
+  /* ruled paper */
+  .paper {
+    background-color: var(--white);
+    background-image: repeating-linear-gradient(to bottom, transparent 0 calc(var(--r) - 1px), var(--rule) calc(var(--r) - 1px) var(--r));
+  }
+
+  /* ---------------------------------------------------------------- hero */
+  .hero { padding: calc(var(--r) * 2) 0 calc(var(--r) * 6); overflow: hidden; }
+  .top { display: flex; justify-content: space-between; align-items: center; height: var(--r); font-size: 15px; }
+  .top nav { display: flex; gap: 22px; }
+  .top a { text-decoration: none; }
+  .top a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .mark { font-weight: 800; font-stretch: 125%; letter-spacing: -0.02em; }
+  h1 {
+    margin: calc(var(--r) * 2) 0 0; font-weight: 900; font-stretch: 125%; letter-spacing: -0.055em;
+    font-size: min(16.5vw, 212px); line-height: calc(var(--r) * 7); white-space: nowrap;
+  }
+  h1 .qed { display: inline-block; width: .26em; height: .26em; background: var(--orange); margin-left: .06em; vertical-align: .02em; }
+  .flourish { display: block; width: min(100%, 1180px); height: auto; margin: calc(var(--r) * -1.6) 0 0 -0.5%; overflow: visible; }
+  .flourish path { fill: none; stroke: var(--ink); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+  .flourish .draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.9s cubic-bezier(.45, .05, .3, 1) .25s forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @media (prefers-reduced-motion: reduce) { .flourish .draw { animation: none; stroke-dashoffset: 0; } }
+  .lede { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--r) 48px; align-items: end; margin-top: var(--r); }
+  .lede p { margin: 0; max-width: 32ch; font-size: clamp(22px, 2.6vw, 30px); line-height: var(--r); font-stretch: 88%; font-weight: 500; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 24px; border-radius: 999px; border: 2.5px solid var(--black);
+    font: 700 17px/1 "Archivo"; font-stretch: 100%; text-decoration: none; background: var(--white); cursor: pointer; white-space: nowrap;
+  }
+  .btn.primary { background: var(--black); color: var(--white); }
+  .btn:hover { background: var(--orange); border-color: var(--orange); color: var(--black); }
+  .btn svg { width: 18px; height: 18px; flex: none; }
+  .small { font-size: 14px; margin-top: 10px; opacity: .7; }
+
+  /* ---------------------------------------------------------------- window + features (orange poster) */
+  .poster { background: var(--orange); padding-bottom: clamp(56px, 8vw, 120px); }
+  .window {
+    position: relative; margin: calc(var(--r) * -4.5) auto 0; width: min(100%, 1080px);
+    background: var(--black); border-radius: clamp(14px, 2vw, 26px); padding: clamp(8px, 1.2vw, 14px);
+  }
+  .panes { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); border-radius: clamp(6px, 1vw, 12px); overflow: hidden; background: #eeeef2; }
+  .pane { min-width: 0; display: flex; flex-direction: column; }
+  .bar { flex: none; height: 38px; background: var(--white); border-bottom: 1px solid #e3e3ea; display: flex; align-items: center; gap: 10px; padding: 0 16px; font-size: 14px; font-weight: 500; }
+  .bar .title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar .tag { font: 500 11px "Martian Mono", monospace; padding: 3px 8px; border-radius: 999px; background: #eeeef2; }
+  .note { flex: 1; background: var(--white); padding: 22px clamp(16px, 2.4vw, 30px) 28px; font-size: clamp(13px, 1.25vw, 15.5px); line-height: 1.65; color: #222; }
+  .note .fm { font: 400 .84em/1.7 "Martian Mono", monospace; font-stretch: 88%; color: #8a8a93; margin-bottom: 14px; white-space: pre; overflow: hidden; }
+  .note .fm b { color: #b8321a; font-weight: 500; }
+  .note h4 { margin: 0 0 8px; font-size: 1.35em; font-weight: 800; letter-spacing: -0.01em; }
+  .note p { margin: 0 0 8px; }
+  .note .lbl { font: 400 .8em "Martian Mono", monospace; color: #8a8a93; }
+  .note .ref { font: 400 .8em "Martian Mono", monospace; color: #b8321a; }
+  .note .cite { color: #6741d9; font-weight: 600; }
+  .m { font-family: var(--serif); font-style: italic; font-size: 1.08em; }
+  .note .end { font-size: 1.1em; }
+  /* X with a tilde, without relying on the font having a combining tilde */
+  .tl { position: relative; display: inline-block; }
+  .tl::before { content: "~"; position: absolute; left: 50%; top: -.62em; transform: translateX(-35%); font-style: normal; font-size: .9em; }
+  .arrow { width: clamp(40px, 5vw, 64px); background: var(--black); color: var(--white); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+  .arrow span { writing-mode: vertical-rl; transform: rotate(180deg); font: 600 11px "Martian Mono", monospace; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+  .arrow svg { width: 22px; height: 22px; }
+  .pdf { flex: 1; display: flex; justify-content: center; padding: clamp(10px, 2vw, 24px); }
+  .sheet { width: 100%; max-width: 440px; background: var(--white); box-shadow: 0 1px 3px rgba(0, 0, 0, .14); padding: clamp(18px, 2.6vw, 34px) clamp(18px, 2.8vw, 38px); font-family: var(--serif); font-size: clamp(12px, 1.2vw, 14.5px); line-height: 1.55; color: #111; text-align: justify; hyphens: auto; }
+  .sheet .sec { font-weight: 700; font-size: 1.15em; margin: 0 0 10px; }
+  .sheet p { margin: 0 0 9px; }
+  .sheet .th b { font-weight: 700; }
+  .sheet .th i, .sheet i { font-style: italic; }
+  .sheet .eq { display: flex; justify-content: center; position: relative; margin: 10px 0; font-style: italic; }
+  .sheet .eq .no { position: absolute; right: 0; font-style: normal; }
+  .sheet .box { display: inline-block; width: .62em; height: .62em; border: 1px solid #111; float: right; margin-top: .45em; }
+  .sheet .refs { font-size: .9em; border-top: 1px solid #ddd; padding-top: 8px; margin-top: 12px; }
+
+  .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 clamp(24px, 3vw, 48px); margin-top: clamp(56px, 8vw, 112px); }
+  .feature { border-top: 3px solid var(--black); padding: 18px 0 44px; }
+  .feature h3 { margin: 0 0 10px; font-size: clamp(30px, 3.2vw, 44px); line-height: .98; font-weight: 850; font-stretch: 72%; letter-spacing: -0.015em; }
+  .feature p { margin: 0; max-width: 34ch; font-size: 17px; line-height: 1.45; }
+  .feature code { background: rgba(0, 0, 0, .1); padding: 1px 5px; border-radius: 5px; }
+
+  /* ---------------------------------------------------------------- pipeline (black) */
+  .pipesec { background: var(--black); color: var(--white); padding: clamp(72px, 10vw, 150px) 0; }
+  .pipesec h2 { margin: 0; font-weight: 900; font-stretch: 125%; letter-spacing: -0.05em; font-size: clamp(48px, 10vw, 150px); line-height: .9; }
+  .pipesec h2 .dot { display: inline-block; width: .2em; height: .2em; border-radius: 50%; background: var(--green); vertical-align: .55em; margin-left: .12em; animation: pulse 2.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { .pipesec h2 .dot { animation: none; } }
+  .pipegrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px clamp(32px, 6vw, 96px); margin-top: 48px; align-items: start; }
+  .pipegrid p { margin: 0 0 14px; max-width: 42ch; font-size: 19px; }
+  .pipegrid p code { color: var(--green); }
+  .steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; counter-reset: s; }
+  .steps li { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 14px; min-height: 64px; padding: 12px 18px; border: 2.5px solid #5b5b63; border-radius: 16px; counter-increment: s; }
+  .steps li::before { content: counter(s); font: 600 22px "Martian Mono", monospace; color: var(--orange); }
+  .steps b { display: block; font: 600 17px "Martian Mono", monospace; font-stretch: 100%; overflow-wrap: anywhere; }
+  .steps span { display: block; font-size: 15px; opacity: .7; }
+  .steps li.out { border-color: var(--green); }
+  .steps li.out::before { color: var(--green); }
+
+  /* ---------------------------------------------------------------- note format (paper) */
+  .filesec { padding: calc(var(--r) * 4) 0 calc(var(--r) * 4); }
+  .filesec h2 { margin: 0; font-weight: 900; font-stretch: 125%; letter-spacing: -0.05em; font-size: clamp(44px, 8.5vw, 124px); line-height: calc(var(--r) * 4); }
+  .filegrid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--r) clamp(32px, 5vw, 80px); margin-top: var(--r); }
+  .filegrid p, .filegrid li { font-size: 19px; line-height: var(--r); }
+  .filegrid p { margin: 0 0 var(--r); max-width: 36ch; }
+  .filegrid ul { margin: 0; padding: 0; list-style: none; }
+  .filegrid li { padding-left: 28px; position: relative; }
+  .filegrid li::before { content: ""; position: absolute; left: 0; top: 13px; width: 14px; height: 6px; background: var(--green); border-radius: 3px; }
+  pre {
+    margin: 0; padding: 22px 24px; border: 2.5px solid var(--black); border-radius: 18px; background: var(--white); overflow: auto;
+    font: 400 13.5px/1.75 "Martian Mono", ui-monospace, monospace; font-stretch: 88%;
+  }
+  pre .k { color: #b8321a; }
+  pre .s { color: #1f6f2b; }
+  pre .c { color: #8a8a93; }
+  pre .b { font-weight: 700; color: var(--black); }
+
+  .tiles { height: clamp(80px, 10vw, 160px); background: var(--orange) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Cpath d='M0 40V0h40zM40 40h40V0zM0 80V40h40zM80 80H40V40z'/%3E%3C/svg%3E") 0 0 / 80px 80px repeat; }
+
+  footer { background: var(--black); color: #c9c9cf; font-size: 15px; padding: 44px 0 56px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 18px 40px; justify-content: space-between; }
+  footer .mark { color: var(--white); font-size: 22px; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 14px 26px; }
+  footer a { text-decoration: none; }
+  footer a:hover { color: var(--white); text-decoration: underline; text-underline-offset: 4px; }
+
+  @media (max-width: 860px) {
+    h1 { margin-top: var(--r); line-height: calc(var(--r) * 4); }
+    .top nav a:not(:last-child) { display: none; }
+    .lede { grid-template-columns: minmax(0, 1fr); }
+    .features { grid-template-columns: minmax(0, 1fr); }
+    .pipegrid, .filegrid { grid-template-columns: minmax(0, 1fr); }
+    .panes { grid-template-columns: minmax(0, 1fr); }
+    .arrow { width: auto; height: 44px; flex-direction: row; }
+    .arrow span { writing-mode: horizontal-tb; transform: none; }
+    .arrow svg { transform: rotate(90deg); }
+    .window { margin-top: calc(var(--r) * -3); }
+    .hero { padding-bottom: calc(var(--r) * 4); }
+  }
+  @media (max-width: 520px) {
+    .btn { flex: 1; justify-content: center; }
+    .bar .tag { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero paper">
+  <div class="wrap">
+    <div class="top">
+      <span class="mark">LavaTex</span>
+      <nav aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#pipeline">How it works</a>
+        <a href="docs/">Docs</a>
+        <a href="https://github.com/fabsch225/LavaTex">GitHub</a>
+      </nav>
+    </div>
+    <h1>LavaTex<span class="qed" aria-hidden="true"></span></h1>
+    <svg class="flourish" viewBox="0 0 1200 120" aria-hidden="true">
+      <path class="draw" pathLength="1" d="M8 70 C 120 40, 210 96, 330 66 S 520 30, 640 62 S 840 98, 960 60 S 1110 34, 1190 52"/>
+    </svg>
+    <div class="lede">
+      <p>Write mathematics in Obsidian. Get LaTeX you would have written by hand.</p>
+      <div>
+        <div class="actions">
+          <a class="btn primary" href="https://community.obsidian.md/plugins/lavatex">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/></svg>
+            Install in Obsidian
+          </a>
+          <a class="btn" href="docs/">Read the docs</a>
+        </div>
+        <div class="small">Free and open source (MIT). Needs pandoc and pandoc-crossref on desktop.</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="poster" id="features" aria-label="Features">
+  <div class="wrap">
+    <div class="window" role="img" aria-label="A note in Obsidian on the left: a theorem written as a bold word with a label, a citation and an end mark. On the right, the exported PDF: Theorem 2.3 with its title, the citation and a proof ending in a box.">
+      <div class="panes">
+        <div class="pane">
+          <div class="bar"><span class="title">Coverings.md</span><span class="tag">Obsidian</span></div>
+          <div class="note" aria-hidden="true">
+            <div class="fm">---
+<b>theorems</b>: "[[Theorems]]"
+<b>macros</b>: \newcommand{\univ}{\tilde X}
+---</div>
+            <h4>Coverings</h4>
+            <p><b>Theorem</b> (Existence, &amp;<span class="cite">[[Hatcher]]</span>) <span class="lbl">{#thm-univ}</span><br>
+            Let <span class="m">X</span> be path-connected, locally path-connected and semilocally simply connected. Then there is a covering <span class="m">p : <span class="tl">X</span> → X</span> with <span class="m"><span class="tl">X</span></span> simply connected.</p>
+            <p><b>Proof</b><br>
+            Take <span class="m"><span class="tl">X</span></span> to be the homotopy classes of paths starting at <span class="m">x₀</span>, see <span class="ref">[#lem-paths]</span> …<br>
+            <span class="end">∎</span><br><span class="end">∎</span></p>
+          </div>
+        </div>
+        <div class="arrow" aria-hidden="true">
+          <span>pandoc</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </div>
+        <div class="pane">
+          <div class="bar"><span class="title">Coverings.pdf</span><span class="tag">LaTeX</span></div>
+          <div class="pdf" aria-hidden="true">
+            <div class="sheet">
+              <p class="sec">2&nbsp;&nbsp;Coverings</p>
+              <p class="th"><b>Theorem 2.3</b> (Existence, [3])<b>.</b> <i>Let X be path-connected, locally path-connected and semilocally simply connected. Then there is a covering p : <span class="tl">X</span> → X with <span class="tl">X</span> simply connected.</i></p>
+              <p><i>Proof.</i> Take <span class="tl">X</span> to be the homotopy classes of paths starting at x₀, see Lemma 2.1 … <span class="box"></span></p>
+              <p class="refs">[3] A. Hatcher, <i>Algebraic Topology</i>.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="features">
+      <div class="feature">
+        <h3>Theorems the way papers set them</h3>
+        <p>A bold word opens a theorem, lemma or proof, <code>∎</code> closes it. They nest, take a title and a <code>{#label}</code>, and export as numbered amsthm environments.</p>
+      </div>
+      <div class="feature">
+        <h3>References that resolve</h3>
+        <p>Point at any label with <code>[#label]</code>, or at equations with pandoc-crossref's <code>[@eq:name]</code>. A picker lists every label in the note, so you never retype an id.</p>
+      </div>
+      <div class="feature">
+        <h3>Cite your source notes</h3>
+        <p>Write <code>&amp;[[Hatcher]]</code> and the source note becomes a <code>\cite</code> plus a bibliography entry, across all chapters of a project.</p>
+      </div>
+      <div class="feature">
+        <h3>Your macros, live</h3>
+        <p>Define <code>\newcommand</code>s in the frontmatter or a shared note, and Obsidian's math preview renders them while you write, from the same definitions the .tex gets.</p>
+      </div>
+      <div class="feature">
+        <h3>Whole theses, too</h3>
+        <p>A master note lists its chapters, and LavaTex exports them as one document with real chapters and a single bibliography.</p>
+      </div>
+      <div class="feature">
+        <h3>TikZ that compiles</h3>
+        <p>Diagrams in <code>```tikz</code> blocks, including tikz-cd, go into the .tex with the packages they need, captioned and referenceable as figures.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="pipesec" id="pipeline" aria-labelledby="pipe-h">
+  <div class="wrap">
+    <h2 id="pipe-h">pandoc does the typesetting<span class="dot" aria-hidden="true"></span></h2>
+    <div class="pipegrid">
+      <div>
+        <p>LavaTex is a thin layer on top of <code>pandoc</code> and <code>pandoc-crossref</code>. It only adds what pandoc doesn't have: a friendlier syntax for notes, and live macros in Obsidian's editor.</p>
+        <p>No regex-patching of pandoc's output and no hand-rolled LaTeX writer. The result is a clean .tex with <code>\label</code>, <code>\ref</code> and amsthm environments that a coauthor or a journal can take over.</p>
+        <p>The docs walk through a real paper, converted to a note and exported back, equivalent to the hand-written original.</p>
+      </div>
+      <ol class="steps">
+        <li><div><b>Coverings.md</b><span>Your note, plain Markdown</span></div></li>
+        <li><div><b>lavatex-core</b><span>Theorems, labels, citations, macros, TikZ</span></div></li>
+        <li><div><b>pandoc + pandoc-crossref</b><span>With a LaTeX template and a Lua filter</span></div></li>
+        <li><div><b>Coverings.tex</b><span>Written next to the note</span></div></li>
+        <li class="out"><div><b>Coverings.pdf</b><span>latexmk or Tectonic, opened right away</span></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="filesec paper" id="note" aria-labelledby="note-h">
+  <div class="wrap">
+    <h2 id="note-h">Just a note</h2>
+    <div class="filegrid">
+      <div>
+        <p>Everything LavaTex reads is ordinary Markdown with a little frontmatter. Your notes stay readable without the plugin.</p>
+        <ul>
+          <li>Share a preamble, macros or theorem list across notes with a <code>[[wikilink]]</code> in the frontmatter</li>
+          <li>Callouts like <code>&gt; [!theorem]</code> work as well</li>
+          <li>Export plain Markdown when there is no LaTeX on hand, even on your phone</li>
+          <li>A Claude skill writes and checks notes in this syntax</li>
+        </ul>
+      </div>
+<pre aria-label="Example of a note"><span class="c">--- Coverings.md</span>
+<span class="k">title</span>: <span class="s">Coverings</span>
+<span class="k">theorems</span>: <span class="s">"[[Theorems]]"</span>
+<span class="k">macros</span>: <span class="s">"[[Macros]]"</span>
+<span class="c">---</span>
+
+<span class="b">**Lemma**</span> (Path lifting) <span class="k">{#lem-paths}</span>
+Every path in $X$ lifts uniquely to $\univ$ ...
+∎
+
+<span class="b">**Theorem**</span> (Existence, &amp;[[Hatcher]]) <span class="k">{#thm-univ}</span>
+Then there is a covering $p\colon \univ \to X$ ...
+
+<span class="b">**Proof**</span>
+By <span class="k">[#lem-paths]</span> and $$ \pi_1(\univ) = 1 $$ <span class="k">{#eq:sc}</span>
+∎
+∎</pre>
+    </div>
+  </div>
+</section>
+
+<div class="tiles" aria-hidden="true"></div>
+
+<footer>
+  <div class="wrap">
+    <span class="mark">LavaTex</span>
+    <nav aria-label="Footer">
+      <a href="https://community.obsidian.md/plugins/lavatex">Install in Obsidian</a>
+      <a href="docs/">Docs</a>
+      <a href="docs/spec.html">Markdown spec</a>
+      <a href="docs/architecture.html">Architecture</a>
+      <a href="https://github.com/fabsch225/LavaTex">Source on GitHub</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
