@@ -1,14 +1,15 @@
 name: Deploy site to GitHub Pages
 
-# The repo only ever holds markdown (site/*.md). Everything needed to turn
-# it into HTML -- the pandoc template, the stylesheet, the build steps --
-# lives here instead, and runs fresh on every push.
+# site/index.html (+ favicon, fonts) is the landing page, served as is.
+# The docs are markdown only (site/docs/*.md); everything needed to turn
+# them into HTML -- the pandoc template, the stylesheet, the build steps --
+# lives here instead, runs fresh on every push, and lands under /docs/.
 
 on:
   push:
     branches: [main]
     paths:
-      - "site/**.md"
+      - "site/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -44,9 +45,9 @@ jobs:
           </head>
           <body>
           <header class="site-header">
-            <a class="brand" href="index.html">LavaTex</a>
+            <a class="brand" href="../">LavaTex</a>
             <nav>
-              <a href="index.html">Home</a>
+              <a href="index.html">Docs</a>
               <a href="architecture.html">Architecture</a>
               <a href="spec.html">Spec</a>
               <a href="https://github.com/fabsch225/LavaTex">GitHub ↗</a>
@@ -245,12 +246,20 @@ jobs:
 
       - name: Build pages
         run: |
-          mkdir -p public
-          cp build/style.css public/style.css
+          mkdir -p public/docs
           touch public/.nojekyll
-          pandoc site/home.md --standalone --template=build/template.html --lua-filter=build/mermaid.lua --metadata title="Home" -o public/index.html
-          pandoc site/architecture.md --standalone --template=build/template.html --lua-filter=build/mermaid.lua --metadata title="Architecture" -o public/architecture.html
-          pandoc site/spec.md --standalone --template=build/template.html --lua-filter=build/mermaid.lua --metadata title="Spec" -o public/spec.html
+          # landing page
+          cp site/index.html site/favicon.svg public/
+          cp -r site/fonts public/fonts
+          # docs
+          cp build/style.css public/docs/style.css
+          pandoc site/docs/index.md --standalone --template=build/template.html --lua-filter=build/mermaid.lua --metadata title="Docs" -o public/docs/index.html
+          pandoc site/docs/architecture.md --standalone --template=build/template.html --lua-filter=build/mermaid.lua --metadata title="Architecture" -o public/docs/architecture.html
+          pandoc site/docs/spec.md --standalone --template=build/template.html --lua-filter=build/mermaid.lua --metadata title="Spec" -o public/docs/spec.html
+          # the docs used to live at the root: keep old links working
+          for page in architecture spec; do
+            printf '<!doctype html><meta charset="utf-8"><title>Moved</title><link rel="canonical" href="docs/%s.html"><meta http-equiv="refresh" content="0; url=docs/%s.html"><a href="docs/%s.html">Moved to docs/%s.html</a>\n' "$page" "$page" "$page" "$page" > "public/$page.html"
+          done
 
       - uses: actions/upload-pages-artifact@v3
         with:

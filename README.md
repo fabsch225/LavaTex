@@ -6,10 +6,11 @@ production-ready LaTeX. All real export logic sits on top of `pandoc` +
 regex-patching of pandoc's output, no hand-rolled LaTeX writer).
 
 See **[fabsch225.github.io/LavaTex](https://fabsch225.github.io/LavaTex/)**
+for an overview, and its [docs](https://fabsch225.github.io/LavaTex/docs/)
 for the architecture (with diagrams) and the full markdown-spec reference.
-Its source is `site/*.md`; the site itself is built and deployed by
-`.github/workflows/pages.yml` on every push — nothing pre-built is checked
-into this repo.
+The landing page is `site/index.html`; the docs' source is `site/docs/*.md`.
+`.github/workflows/pages.yml` builds and deploys both on every push to
+`main` — nothing pre-built is checked into this repo.
 
 ## `lavatex-core` (npm package)
 
