@@ -16,9 +16,9 @@
  * lavatex-core is found via (in order): $LAVATEX_CORE (path to a LavaTex
  * checkout or the package dir), a normal `require("lavatex-core")` from the
  * current directory, or a LavaTex checkout this skill lives inside.
- * The pandoc template + Lua filter come from the vault's installed plugin
- * (<vault>/.obsidian/plugins/latex-exporter/pandoc/), else $LAVATEX_ASSETS,
- * else the checkout's latex-exporter/pandoc/.
+ * The pandoc template + Lua filter come from $LAVATEX_ASSETS, else the
+ * checkout's latex-exporter/pandoc/ (the installed plugin bundles them into
+ * main.js, so a vault has no separate copy).
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -74,7 +74,6 @@ function loadCore() {
 
 function loadAssets() {
 	const dirs = [
-		path.join(vault, ".obsidian", "plugins", "latex-exporter", "pandoc"),
 		process.env.LAVATEX_ASSETS,
 		findCheckout(here) && path.join(findCheckout(here), "latex-exporter", "pandoc"),
 	].filter(Boolean);

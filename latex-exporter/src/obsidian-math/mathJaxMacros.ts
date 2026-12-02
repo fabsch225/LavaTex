@@ -34,7 +34,7 @@ export async function registerMathMacros(macroSource: string): Promise<void> {
 		} catch (err) {
 			// A malformed macro definition shouldn't break the plugin —
 			// surface it for debugging and move on.
-			console.error("latex-exporter: failed to register math macros", err);
+			console.error("LavaTex: failed to register math macros", err);
 		}
 	};
 

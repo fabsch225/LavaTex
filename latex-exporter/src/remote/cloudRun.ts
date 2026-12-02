@@ -23,7 +23,7 @@ export class CloudRunToolchain implements RemoteToolchain {
 	private serviceUrl(): string {
 		const raw = this.settings().cloudRunUrl.trim();
 		if (!raw) {
-			throw new Error("Set the Cloud Run service URL in the LaTeX Exporter settings.");
+			throw new Error("Set the Cloud Run service URL in the LavaTex settings.");
 		}
 		let url: URL;
 		try {
@@ -41,7 +41,7 @@ export class CloudRunToolchain implements RemoteToolchain {
 		const secretId = this.settings().cloudRunKeySecret;
 		const secret = secretId ? this.app.secretStorage.getSecret(secretId) : null;
 		if (!secret) {
-			throw new Error("Pick the secret holding your service account key in the LaTeX Exporter settings.");
+			throw new Error("Pick the secret holding your service account key in the LavaTex settings.");
 		}
 		return `Bearer ${await this.tokens.getToken(parseServiceAccountKey(secret), audience)}`;
 	}
@@ -86,7 +86,7 @@ export class CloudRunToolchain implements RemoteToolchain {
 		if (!job.compile) return { tex };
 
 		onProgress("Compiling PDF on Cloud Run…");
-		const files: Record<string, string> = { "main.tex": arrayBufferToBase64(new TextEncoder().encode(tex).buffer as ArrayBuffer) };
+		const files: Record<string, string> = { "main.tex": arrayBufferToBase64(new TextEncoder().encode(tex).buffer) };
 		for (const [path, data] of Object.entries(job.files)) files[path] = arrayBufferToBase64(data);
 		const pdf = (await this.call("POST", "/compile", { main: "main.tex", engine: job.engine, files })).arrayBuffer;
 		return { tex, pdf };

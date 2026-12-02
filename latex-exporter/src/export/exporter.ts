@@ -23,13 +23,13 @@ import {
 } from "lavatex-core";
 
 import type { RemoteResult, RemoteToolchain } from "../remote/types";
+import luaFilter from "../../pandoc/theorems.lua";
+import template from "../../pandoc/template.latex";
 import { obsidianNoteReader } from "./obsidianNoteReader";
 import { absolutePath, siblingPath } from "./paths";
 
 export interface ExportEnv {
 	app: App;
-	/** Vault-relative plugin folder (`manifest.dir`), where pandoc/ lives. */
-	pluginDir: string;
 	/** Set to compile remotely; undefined means the local toolchain. */
 	remote?: RemoteToolchain;
 	engine: LatexEngine;
@@ -49,9 +49,8 @@ export async function readWithDefaults(app: App, file: TFile, defaultFrontmatter
 	return applyDefaultFrontmatter(obsidianNoteReader(app), file, await app.vault.read(file), template);
 }
 
-export async function readLatexAssets(env: ExportEnv): Promise<LatexAssets> {
-	const read = (name: string) => env.app.vault.adapter.read(normalizePath(`${env.pluginDir}/pandoc/${name}`));
-	const [template, luaFilter] = await Promise.all([read("template.latex"), read("theorems.lua")]);
+/** The LaTeX template and Lua filter, bundled into main.js at build time (see pandoc/). */
+export function latexAssets(): LatexAssets {
 	return { template, luaFilter };
 }
 
@@ -205,7 +204,7 @@ export async function buildDocument(
 export async function exportNote(env: ExportEnv, file: TFile, wantPdf: boolean): Promise<string> {
 	const reader = obsidianNoteReader(env.app);
 	const rawText = await readWithDefaults(env.app, file, env.defaultFrontmatterNote);
-	const assets = await readLatexAssets(env);
+	const assets = latexAssets();
 	return buildDocument(env, file, wantPdf, (backend, cwd) =>
 		coreExportNoteToLatex(reader, file, rawText, backend, assets, cwd),
 	);

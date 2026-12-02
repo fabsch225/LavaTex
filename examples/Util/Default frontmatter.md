@@ -8,7 +8,7 @@ preamble: "[[preamble]]"
 theorems: "[[theorems]]"
 macros: "[[macros]]"
 ---
-Default frontmatter for every export: set this note under LaTeX Exporter →
+Default frontmatter for every export: set this note under LavaTex →
 "Default frontmatter". Any field a note sets itself wins; the title is the
 note's file name unless the note sets `title:`. Also usable as an Obsidian
 template for new notes.

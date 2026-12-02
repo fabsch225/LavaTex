@@ -4,7 +4,32 @@ import type { LatexEngine } from "lavatex-core";
 
 import type LatexExporterPlugin from "./main";
 
+/** Feature switches. Disabled features drop their commands from the palette. */
+export interface FeatureToggles {
+	/** Compile on your own GitHub Actions / Cloud Run backend (sends notes there). */
+	remoteCompilation: boolean;
+	pdfExport: boolean;
+	projectExport: boolean;
+	markdownExport: boolean;
+	cleanUp: boolean;
+	/** Labels, references, end mark, raw LaTeX. */
+	editingCommands: boolean;
+	/** Register a note's `macros:` with Obsidian's MathJax while it is open. */
+	mathMacros: boolean;
+}
+
+export const DEFAULT_FEATURES: FeatureToggles = {
+	remoteCompilation: false,
+	pdfExport: true,
+	projectExport: true,
+	markdownExport: true,
+	cleanUp: true,
+	editingCommands: true,
+	mathMacros: true,
+};
+
 export interface LatexExporterSettings {
+	features: FeatureToggles;
 	/** Vault path of the note whose frontmatter fills in what an exported note doesn't set; "" for none. */
 	defaultFrontmatterNote: string;
 	/** Desktop only — mobile always compiles remotely. */
@@ -23,6 +48,7 @@ export interface LatexExporterSettings {
 }
 
 export const DEFAULT_SETTINGS: LatexExporterSettings = {
+	features: DEFAULT_FEATURES,
 	defaultFrontmatterNote: "",
 	compileMode: "local",
 	latexEngine: "latexmk",
@@ -47,6 +73,36 @@ export class LatexExporterSettingTab extends PluginSettingTab {
 		const settings = this.plugin.settings;
 		containerEl.empty();
 
+		new Setting(containerEl).setName("Features").setHeading();
+		const feature = (key: keyof FeatureToggles, name: string, desc: string) =>
+			new Setting(containerEl)
+				.setName(name)
+				.setDesc(desc)
+				.addToggle((toggle) =>
+					toggle.setValue(settings.features[key]).onChange(async (value) => {
+						settings.features[key] = value;
+						await this.plugin.saveSettings();
+						this.display();
+					}),
+				);
+		feature("pdfExport", "PDF export", "Commands that compile notes and projects to PDF (needs a LaTeX engine).");
+		feature("projectExport", "Project export", "Commands for notes whose frontmatter lists chapters.");
+		feature("markdownExport", "Plain Markdown export", "Export a note as portable Markdown; needs no pandoc and works on mobile.");
+		feature("cleanUp", "Clean up command", "Moves a note's generated export files to the trash.");
+		feature("editingCommands", "Editing commands", "Insert labels, references, the environment end mark and raw LaTeX.");
+		feature(
+			"mathMacros",
+			"Macros in notes",
+			"Render a note's macros: frontmatter and inline \\newcommand definitions in Obsidian's math preview. Turning this off takes effect after a restart.",
+		);
+		feature(
+			"remoteCompilation",
+			"Remote compilation",
+			"Compile on a GitHub Actions or Google Cloud Run backend in your own account. Notes and their images are sent there. Required for LaTeX/PDF export on mobile.",
+		);
+
+		new Setting(containerEl).setName("Export").setHeading();
+
 		new Setting(containerEl)
 			.setName("Default frontmatter")
 			.setDesc(
@@ -62,7 +118,7 @@ export class LatexExporterSettingTab extends PluginSettingTab {
 					}),
 			);
 
-		if (Platform.isDesktopApp) {
+		if (Platform.isDesktopApp && settings.features.remoteCompilation) {
 			new Setting(containerEl)
 				.setName("Compile with")
 				.setDesc("Local uses pandoc, pandoc-crossref and latexmk installed on this computer. Mobile always compiles remotely.")
@@ -78,21 +134,25 @@ export class LatexExporterSettingTab extends PluginSettingTab {
 				);
 		}
 
-		new Setting(containerEl)
-			.setName("LaTeX engine")
-			.setDesc(
-				"latexmk runs pdfLaTeX from a full TeX distribution. Tectonic is a small XeTeX-based engine that downloads only the packages a document needs, so no TeX install is required (locally: brew install tectonic). Applies to local and remote compilation.",
-			)
-			.addDropdown((dropdown) =>
-				dropdown
-					.addOption("latexmk", "latexmk (pdfLaTeX)")
-					.addOption("tectonic", "Tectonic (XeTeX, on-demand packages)")
-					.setValue(settings.latexEngine)
-					.onChange(async (value) => {
-						settings.latexEngine = value as LatexEngine;
-						await this.plugin.saveSettings();
-					}),
-			);
+		if (settings.features.pdfExport) {
+			new Setting(containerEl)
+				.setName("LaTeX engine")
+				.setDesc(
+					"latexmk runs pdfLaTeX from a full TeX distribution. Tectonic is a small XeTeX-based engine that downloads only the packages a document needs, so no TeX install is required (locally: brew install tectonic). Applies to local and remote compilation.",
+				)
+				.addDropdown((dropdown) =>
+					dropdown
+						.addOption("latexmk", "latexmk (pdfLaTeX)")
+						.addOption("tectonic", "Tectonic (XeTeX, on-demand packages)")
+						.setValue(settings.latexEngine)
+						.onChange(async (value) => {
+							settings.latexEngine = value as LatexEngine;
+							await this.plugin.saveSettings();
+						}),
+				);
+		}
+
+		if (!settings.features.remoteCompilation) return;
 
 		new Setting(containerEl).setName("Remote compilation").setHeading();
 

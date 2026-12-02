@@ -1,11 +1,11 @@
 # Remote compilation (Obsidian mobile)
 
 Obsidian on Android and iOS can't run `pandoc` or `latexmk`, so on mobile the
-LaTeX Exporter sends each export to a **toolchain you own**. It runs pandoc,
+LavaTex sends each export to a **toolchain you own**. It runs pandoc,
 pandoc-crossref and latexmk there, and the plugin writes `<note>.tex` and
 `<note>.pdf` back into your vault next to the note, the same as on desktop.
 You can also use this on desktop if you don't want to install TeX locally
-(Settings → LaTeX Exporter → *Compile with* → *Remote backend*).
+(Settings → LavaTex → *Compile with* → *Remote backend*).
 
 There are two backends. Both run in your own account and accept requests
 only from you:
@@ -22,7 +22,7 @@ set up.
 
 ### LaTeX engine: latexmk or Tectonic
 
-Settings → LaTeX Exporter → **LaTeX engine** applies to local and remote
+Settings → LavaTex → **LaTeX engine** applies to local and remote
 compilation alike:
 
 - **latexmk (pdfLaTeX)**: the classic toolchain. Remotely it runs in the
@@ -86,7 +86,7 @@ Don't use a classic token. Those can't be limited to one repository.
 
 ### 4. Configure the plugin (on every device)
 
-Settings → **LaTeX Exporter**:
+Settings → **LavaTex**:
 
 1. **Remote backend:** GitHub Actions
 2. **Repository:** `your-username/lavatex-compile`
@@ -162,7 +162,7 @@ The script:
 
 ### 4. Configure the plugin (on every device)
 
-Settings → **LaTeX Exporter**:
+Settings → **LavaTex**:
 
 1. **Remote backend:** Google Cloud Run
 2. **Service URL:** the `https://…run.app` URL the script printed

@@ -1,0 +1,10 @@
+{
+	"id": "lavatex",
+	"name": "LavaTex",
+	"version": "0.3.0",
+	"minAppVersion": "1.11.4",
+	"description": "Export notes and multi-chapter projects to production-ready LaTeX and PDF via pandoc and pandoc-crossref.",
+	"author": "Fabian Schuller",
+	"authorUrl": "https://github.com/fabsch225",
+	"isDesktopOnly": false
+}

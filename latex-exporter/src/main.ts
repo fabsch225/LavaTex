@@ -1,4 +1,4 @@
-import { Notice, Platform, Plugin, type TFile, getFrontMatterInfo, parseYaml } from "obsidian";
+import { type Editor, Notice, Platform, Plugin, type TFile, getFrontMatterInfo, parseYaml } from "obsidian";
 
 import { collectLabels, extractInlineMacros, resolveFrontmatterReferences } from "lavatex-core";
 
@@ -10,7 +10,7 @@ import { registerMathMacros } from "./obsidian-math/mathJaxMacros";
 import { CloudRunToolchain } from "./remote/cloudRun";
 import { GitHubActionsToolchain } from "./remote/githubActions";
 import type { RemoteToolchain } from "./remote/types";
-import { DEFAULT_SETTINGS, type LatexExporterSettings, LatexExporterSettingTab } from "./settings";
+import { DEFAULT_FEATURES, DEFAULT_SETTINGS, type FeatureToggles, type LatexExporterSettings, LatexExporterSettingTab } from "./settings";
 import { PromptModal } from "./ui/PromptModal";
 import { ReferenceSuggestModal } from "./ui/ReferenceSuggestModal";
 
@@ -20,13 +20,15 @@ export default class LatexExporterPlugin extends Plugin {
 	settings: LatexExporterSettings = { ...DEFAULT_SETTINGS };
 
 	async onload(): Promise<void> {
-		this.settings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<LatexExporterSettings> | null) };
+		const saved = (await this.loadData()) as Partial<LatexExporterSettings> | null;
+		this.settings = { ...DEFAULT_SETTINGS, ...saved, features: { ...DEFAULT_FEATURES, ...saved?.features } };
 		this.addSettingTab(new LatexExporterSettingTab(this.app, this));
 
 		this.addCommand({
 			id: "export-note-to-latex",
 			name: "Export current note to LaTeX",
 			checkCallback: (checking: boolean) => {
+				if (!(this.canCompile())) return false;
 				const file = this.app.workspace.getActiveFile();
 				if (!file || file.extension !== "md") {
 					return false;
@@ -63,6 +65,7 @@ export default class LatexExporterPlugin extends Plugin {
 			id: "export-note-to-pdf",
 			name: "Export current note to PDF",
 			checkCallback: (checking: boolean) => {
+				if (!(this.canCompile() && this.on("pdfExport"))) return false;
 				const file = this.app.workspace.getActiveFile();
 				if (!file || file.extension !== "md") {
 					return false;
@@ -78,6 +81,7 @@ export default class LatexExporterPlugin extends Plugin {
 			id: "export-project-to-latex",
 			name: "Export project to LaTeX",
 			checkCallback: (checking: boolean) => {
+				if (!(this.canCompile() && this.on("projectExport"))) return false;
 				const file = this.app.workspace.getActiveFile();
 				if (!file || file.extension !== "md") {
 					return false;
@@ -97,6 +101,7 @@ export default class LatexExporterPlugin extends Plugin {
 			id: "export-project-to-pdf",
 			name: "Export project to PDF",
 			checkCallback: (checking: boolean) => {
+				if (!(this.canCompile() && this.on("projectExport") && this.on("pdfExport"))) return false;
 				const file = this.app.workspace.getActiveFile();
 				if (!file || file.extension !== "md") {
 					return false;
@@ -116,6 +121,7 @@ export default class LatexExporterPlugin extends Plugin {
 			id: "export-note-to-markdown",
 			name: "Export plain Markdown",
 			checkCallback: (checking: boolean) => {
+				if (!(this.on("markdownExport"))) return false;
 				const file = this.app.workspace.getActiveFile();
 				if (!file || file.extension !== "md") {
 					return false;
@@ -131,6 +137,7 @@ export default class LatexExporterPlugin extends Plugin {
 			id: "clean-up",
 			name: "Clean up",
 			checkCallback: (checking: boolean) => {
+				if (!(this.on("cleanUp"))) return false;
 				const file = this.app.workspace.getActiveFile();
 				if (!file || file.extension !== "md") {
 					return false;
@@ -142,97 +149,97 @@ export default class LatexExporterPlugin extends Plugin {
 			},
 		});
 
-		this.addCommand({
-			id: "insert-reference",
-			name: "Insert reference to label",
-			editorCallback: async (editor) => {
-				const file = this.app.workspace.getActiveFile();
-				if (!file) {
-					return;
-				}
-				const text = await this.app.vault.cachedRead(file);
-				const entries = collectLabels(text);
-				if (entries.length === 0) {
-					new Notice("No labelled theorems/equations found in this note.");
-					return;
-				}
-				new ReferenceSuggestModal(this.app, entries, editor).open();
-			},
+		this.addEditingCommand("insert-reference", "Insert reference to label", async (editor) => {
+			const file = this.app.workspace.getActiveFile();
+			if (!file) {
+				return;
+			}
+			const text = await this.app.vault.cachedRead(file);
+			const entries = collectLabels(text);
+			if (entries.length === 0) {
+				new Notice("No labelled theorems/equations found in this note.");
+				return;
+			}
+			new ReferenceSuggestModal(this.app, entries, editor).open();
 		});
 
-		this.addCommand({
-			id: "reference-equation",
-			name: "Reference equation",
-			editorCallback: async (editor) => {
-				const file = this.app.workspace.getActiveFile();
-				if (!file) {
-					return;
-				}
-				const text = await this.app.vault.cachedRead(file);
-				const entries = collectLabels(text).filter((entry) => entry.label.startsWith("eq:"));
-				if (entries.length === 0) {
-					new Notice("No labelled equations found in this note.");
-					return;
-				}
-				new ReferenceSuggestModal(
-					this.app,
-					entries,
-					editor,
-					(label) => `[@${label}]`,
-					"Reference equation…",
-				).open();
-			},
+		this.addEditingCommand("reference-equation", "Reference equation", async (editor) => {
+			const file = this.app.workspace.getActiveFile();
+			if (!file) {
+				return;
+			}
+			const text = await this.app.vault.cachedRead(file);
+			const entries = collectLabels(text).filter((entry) => entry.label.startsWith("eq:"));
+			if (entries.length === 0) {
+				new Notice("No labelled equations found in this note.");
+				return;
+			}
+			new ReferenceSuggestModal(
+				this.app,
+				entries,
+				editor,
+				(label) => `[@${label}]`,
+				"Reference equation…",
+			).open();
 		});
 
-		this.addCommand({
-			id: "add-equation-label",
-			name: "Add equation label",
-			editorCallback: (editor) => {
-				new PromptModal(
-					this.app,
-					{ title: "Add equation label", placeholder: "doppel", submitLabel: "Add" },
-					(value) => {
-						const id = value.startsWith("eq:") ? value : `eq:${value}`;
-						editor.replaceSelection(`{#${id}}`);
-					},
-				).open();
-			},
+		this.addEditingCommand("add-equation-label", "Add equation label", (editor) => {
+			new PromptModal(
+				this.app,
+				{ title: "Add equation label", placeholder: "doppel", submitLabel: "Add" },
+				(value) => {
+					const id = value.startsWith("eq:") ? value : `eq:${value}`;
+					editor.replaceSelection(`{#${id}}`);
+				},
+			).open();
 		});
 
-		this.addCommand({
-			id: "add-theorem-label",
-			name: "Add theorem label",
-			editorCallback: (editor) => {
-				new PromptModal(
-					this.app,
-					{ title: "Add theorem label", placeholder: "thm-weier", submitLabel: "Add" },
-					(value) => {
-						editor.replaceSelection(`{#${value}}`);
-					},
-				).open();
-			},
+		this.addEditingCommand("add-theorem-label", "Add theorem label", (editor) => {
+			new PromptModal(
+				this.app,
+				{ title: "Add theorem label", placeholder: "thm-weier", submitLabel: "Add" },
+				(value) => {
+					editor.replaceSelection(`{#${value}}`);
+				},
+			).open();
 		});
 
-		this.addCommand({
-			id: "insert-environment-end-mark",
-			name: `Insert environment end mark (${ENVIRONMENT_END_MARK})`,
-			editorCallback: (editor) => {
-				editor.replaceSelection(ENVIRONMENT_END_MARK);
-			},
+		this.addEditingCommand("insert-environment-end-mark", `Insert environment end mark (${ENVIRONMENT_END_MARK})`, (editor) => {
+			editor.replaceSelection(ENVIRONMENT_END_MARK);
 		});
 
+		this.addEditingCommand("insert-raw-latex", "Insert raw LaTeX", (editor) => {
+			new PromptModal(this.app, { title: "Insert raw LaTeX", placeholder: "\\ohnebew" }, (value) => {
+				editor.replaceSelection("`" + value + "`{=latex}");
+			}).open();
+		});
+	}
+
+	/** Registers an editor command that only exists while "Editing commands" is on. */
+	private addEditingCommand(id: string, name: string, run: (editor: Editor) => void | Promise<void>): void {
 		this.addCommand({
-			id: "insert-raw-latex",
-			name: "Insert raw LaTeX",
-			editorCallback: (editor) => {
-				new PromptModal(this.app, { title: "Insert raw LaTeX", placeholder: "\\ohnebew" }, (value) => {
-					editor.replaceSelection("`" + value + "`{=latex}");
-				}).open();
+			id,
+			name,
+			editorCheckCallback: (checking, editor) => {
+				if (!this.on("editingCommands")) return false;
+				if (!checking) void run(editor);
+				return true;
 			},
 		});
 	}
 
+	/** Whether a feature toggle is on. */
+	private on(feature: keyof FeatureToggles): boolean {
+		return this.settings.features[feature];
+	}
+
+	/** pandoc runs locally on desktop; mobile can only compile remotely. */
+	private canCompile(): boolean {
+		return Platform.isDesktopApp || this.on("remoteCompilation");
+	}
+
 	private async refreshMathMacros(file: TFile): Promise<void> {
+		if (!this.on("mathMacros")) return;
 		const body = await this.app.vault.cachedRead(file);
 		let resolved: string;
 		try {
@@ -270,10 +277,9 @@ export default class LatexExporterPlugin extends Plugin {
 	}
 
 	private exportEnv(notice: Notice): ExportEnv {
-		const remote = !Platform.isDesktopApp || this.settings.compileMode === "remote";
+		const remote = this.on("remoteCompilation") && (!Platform.isDesktopApp || this.settings.compileMode === "remote");
 		return {
 			app: this.app,
-			pluginDir: this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`,
 			remote: remote ? this.remoteToolchain() : undefined,
 			engine: this.settings.latexEngine,
 			defaultFrontmatterNote: this.settings.defaultFrontmatterNote,

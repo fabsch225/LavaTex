@@ -60,7 +60,7 @@ doesn't resolve is an export error.
 
 ### Default frontmatter
 
-Settings → LaTeX Exporter → **Default frontmatter** names a note (e.g.
+Settings → LavaTex → **Default frontmatter** names a note (e.g.
 `Util/Default frontmatter.md`) whose frontmatter every export falls back
 on: any field the exported note doesn't set itself — preamble, theorems,
 macros, author, layout — comes from there, its `[[links]]` resolved from the

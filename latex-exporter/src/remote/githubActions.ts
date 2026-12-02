@@ -21,7 +21,7 @@ const POLL_MS = 4000;
 const FIND_RUN_TIMEOUT_MS = 120_000;
 const RUN_TIMEOUT_MS = 20 * 60_000;
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
 interface WorkflowRun {
 	id: number;
@@ -40,7 +40,7 @@ export class GitHubActionsToolchain implements RemoteToolchain {
 	private repo(): string {
 		const repo = this.settings().githubRepo.trim().replace(/^https:\/\/github\.com\//, "").replace(/\.git$/, "");
 		if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) {
-			throw new Error("Set the GitHub repository (owner/name) in the LaTeX Exporter settings.");
+			throw new Error("Set the GitHub repository (owner/name) in the LavaTex settings.");
 		}
 		return repo;
 	}
@@ -53,7 +53,7 @@ export class GitHubActionsToolchain implements RemoteToolchain {
 		const id = this.settings().githubTokenSecret;
 		const token = id ? this.app.secretStorage.getSecret(id) : null;
 		if (!token) {
-			throw new Error("Pick the secret holding your GitHub token in the LaTeX Exporter settings.");
+			throw new Error("Pick the secret holding your GitHub token in the LavaTex settings.");
 		}
 		return token.trim();
 	}
