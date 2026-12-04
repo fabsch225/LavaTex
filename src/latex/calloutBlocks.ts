@@ -71,8 +71,23 @@ function convertLines(lines: string[], triggers: ReadonlyMap<string, string>, un
 		}
 
 		const body: string[] = [];
-		while (i + 1 < lines.length && QUOTE_PREFIX.test(lines[i + 1])) {
-			body.push(lines[++i].replace(QUOTE_PREFIX, ""));
+		let bodyFence: string | null = null;
+		while (i + 1 < lines.length) {
+			const next = lines[i + 1];
+			let bodyLine: string;
+			if (QUOTE_PREFIX.test(next)) {
+				bodyLine = next.replace(QUOTE_PREFIX, "");
+			} else if (bodyFence === null && body.length > 0 && isLazyContinuation(body[body.length - 1], next)) {
+				bodyLine = next;
+			} else {
+				break;
+			}
+			const bodyFenceMatch = FENCE.exec(bodyLine);
+			if (bodyFenceMatch && (bodyFence === null || bodyFenceMatch[1] === bodyFence)) {
+				bodyFence = bodyFence === null ? bodyFenceMatch[1] : null;
+			}
+			body.push(bodyLine);
+			i++;
 		}
 		const convertedBody = convertLines(body, triggers, unknown);
 
@@ -96,6 +111,18 @@ function convertLines(lines: string[], triggers: ReadonlyMap<string, string>, un
 	}
 
 	return out;
+}
+
+const LAZY_BREAKERS = /^[ \t]{0,3}(#{1,6}([ \t]|$)|([-*_])([ \t]*\3){2,}[ \t]*$|```|~~~)/;
+
+/**
+ * Whether `line`, which lacks the `>` prefix, still belongs to the callout:
+ * CommonMark's lazy continuation, which Obsidian follows — a non-blank line
+ * after a non-blank body line continues the quote unless it opens a heading,
+ * a thematic break or a fence. Notes rely on it for unprefixed `$$` lines.
+ */
+function isLazyContinuation(previous: string, line: string): boolean {
+	return previous.replace(/^([ \t]{0,3}>[ \t]?)+/, "").trim() !== "" && line.trim() !== "" && !LAZY_BREAKERS.test(line);
 }
 
 /** The bold-statement trigger word that opens `type`'s environment, or null if `type` is no environment. */

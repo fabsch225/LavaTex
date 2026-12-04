@@ -49,6 +49,18 @@ describe("convertCallouts", () => {
 		expect(preprocessTheoremBlocks("**callout:bad name** text", TRIGGERS)).toBe("**callout:bad name** text");
 	});
 
+	it("keeps lazy continuation lines without the > prefix inside the callout", () => {
+		const text = "> [!lemma] Title\n> 1. One has\n$$A_f$$\n> 2. Unique sheaf\n$$x$$\n> 3. Stalks\n\nAfter.";
+
+		expect(convertCallouts(text, TRIGGERS)).toBe("**lemma** (Title)\n1. One has\n$$A_f$$\n2. Unique sheaf\n$$x$$\n3. Stalks\n∎\n\nAfter.");
+	});
+
+	it("ends a callout at a blank line, heading or fence without the > prefix", () => {
+		expect(convertCallouts("> [!lemma]\n> Text.\n# Heading", TRIGGERS)).toBe("**lemma**\nText.\n∎\n# Heading");
+		expect(convertCallouts("> [!lemma]\n> Text.\n```\ncode\n```", TRIGGERS)).toBe("**lemma**\nText.\n∎\n```\ncode\n```");
+		expect(convertCallouts("> [!lemma]\n> ```\n> code\nafter", TRIGGERS)).toBe("**lemma**\n```\ncode\n∎\nafter");
+	});
+
 	it("leaves plain blockquotes and fenced code alone", () => {
 		const text = "> Just a quote.\n\n```\n> [!task] not a callout\n```";
 
