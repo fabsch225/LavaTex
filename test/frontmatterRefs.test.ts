@@ -26,6 +26,25 @@ describe("resolveFrontmatterReferences", () => {
 		expect(fm["preamble"]).toBe("\\usepackage{amsmath}\n\n\\usepackage{tikz}");
 	});
 
+	it("turns a map-form macros: into definitions, counting the arguments a body uses", async () => {
+		const fm = await resolvedFrontmatter(
+			NOTES,
+			'---\nmacros:\n  \\O: "\\\\mathcal{O}"\n  norm: "\\\\lVert #1 \\\\rVert_{#2}"\n---\n',
+		);
+
+		expect(fm["macros"]).toBe("\\def\\O{\\mathcal{O}}\n\\def\\norm#1#2{\\lVert #1 \\rVert_{#2}}");
+	});
+
+	it("accepts a macro map next to a linked macros note", async () => {
+		const fm = await resolvedFrontmatter(NOTES, '---\nmacros:\n  - "[[preamble]]"\n  - {F: "\\\\mathcal{F}"}\n---\n');
+
+		expect(fm["macros"]).toBe("\\usepackage{amsmath}\n\n\\def\\F{\\mathcal{F}}");
+	});
+
+	it("rejects a macro name that is not a command name", async () => {
+		await expect(resolvedFrontmatter(NOTES, '---\nmacros:\n  a1: "x"\n---\n')).rejects.toThrow("a1");
+	});
+
 	it("accepts a YAML list of links, mixed with inline values", async () => {
 		const fm = await resolvedFrontmatter(NOTES, '---\nmacros:\n  - "[[preamble]]"\n  - "\\\\newcommand{\\\\R}{\\\\mathbb R}"\n---\n');
 

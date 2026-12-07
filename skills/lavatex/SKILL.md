@@ -44,7 +44,7 @@ proofname: Proof                # the word that opens a proof block, and \proofn
 refname: References             # bibliography heading (e.g. Referenzen, Quellenverzeichnis)
 preamble: "[[preamble]]"        # or literal LaTeX via "|" — see below
 theorems: "[[theorems]]"        # or an inline list — see below
-macros: "[[macros]]"            # or literal \newcommand lines
+macros: "[[macros]]"            # or literal \newcommand lines, or a name: body map
 autoEqnLabels: true             # optional: number every display equation
 toc: true                       # optional on single notes
 ---
@@ -164,6 +164,11 @@ they export as plain text.
   A bare `\begin{align}` outside `$$` is plain text to Obsidian.
 - Put new `\newcommand`s in the `macros:` note or field, so they render live
   in Obsidian too. Don't redefine commands that LaTeX already has.
+  `macros:` takes `\newcommand` text (`macros: |` and one definition per
+  line) or a map, `\F: "\\mathcal{F}"` per line, whose entries count their
+  own `#n` arguments and may reuse an existing name such as `\O`. The map
+  form needs a plugin build from 2026-12-07 or later; older builds drop it
+  silently, so on one of those write `\newcommand` text.
 - Numbering: equations are numbered only if labelled (`{#eq:…}`), unless
   `autoEqnLabels: true` is set.
 

@@ -5,6 +5,7 @@
  * inlined in every note that wants it.
  */
 import { getFrontmatterInfo, parseFrontmatter, stringifyFrontmatter } from "./frontmatter";
+import { isMacroMap, macroMapToLatex } from "./latex/macroExpansion";
 import type { NoteRef, NoteReader } from "./notes";
 
 const WIKILINK = /^\[\[([^\]|]+)(?:\|[^\]]*)?\]\]$/;
@@ -92,13 +93,25 @@ export async function resolveFrontmatterReferences(
 
 	let changed = false;
 	for (const key of TEXT_FIELDS) {
-		const parts = splitSources(reader, note, key, frontmatter[key]);
+		let parts = splitSources(reader, note, key, frontmatter[key]);
+		if (!parts && key === "macros") {
+			// The map form (`\O: "\\mathcal{O}"`), alone or in a list, holds
+			// no link but still has to become definitions text.
+			const value = frontmatter[key];
+			const items: unknown[] = Array.isArray(value) ? value : [value];
+			if (items.some(isMacroMap)) parts = items.map((inline) => ({ inline }));
+		}
 		if (!parts) {
 			continue;
 		}
 		const texts: string[] = [];
 		for (const part of parts) {
-			const text = "note" in part ? (await readNote(reader, part.note)).body : String(part.inline ?? "");
+			const text =
+				"note" in part
+					? (await readNote(reader, part.note)).body
+					: key === "macros" && isMacroMap(part.inline)
+						? macroMapToLatex(part.inline)
+						: String(part.inline ?? "");
 			if (text.trim()) texts.push(text.trim());
 		}
 		frontmatter[key] = texts.join("\n\n");

@@ -28,7 +28,7 @@ package set.
 | `proofname` | Renames `\proofname`, **and** is the word you bold to start a proof block (see below) |
 | `preamble` | Literal LaTeX (`\usepackage...`), inserted right after `\documentclass`/`geometry`/`inputenc` |
 | `theorems` | List of environments — see below |
-| `macros` | Literal `\newcommand`/`\renewcommand` text |
+| `macros` | Literal `\newcommand`/`\renewcommand` text, or a map of `name: body` pairs (`\O: "\\mathcal{O}"`, the backslash on the name optional). A map entry takes as many arguments as the highest `#n` in its body and, unlike `\newcommand`, may reuse a name LaTeX already has |
 | `bibliography-raw` | Literal LaTeX (e.g. a `thebibliography` block), inserted after the body. Normally left unset — see "Citations" below, which fills it in automatically |
 | `autoEqnLabels: true` | Number every display equation, not just ones with an explicit `{#eq:...}` |
 

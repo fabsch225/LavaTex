@@ -51,4 +51,12 @@ describe("exportNoteToMarkdown", () => {
 
 		expect(result).toContain("$(x)$");
 	});
+
+	it("expands a map-form macros: too", async () => {
+		const raw = '---\nmacros:\n  \\O: "\\\\mathcal{O}"\n  pa: "(#1)"\n---\n$\\O_X \\pa{x}$\n';
+
+		const result = await exportNoteToMarkdown(fakeNoteReader({}), { path: "note.md", basename: "note" }, raw);
+
+		expect(result).toContain("$\\mathcal{O}_X (x)$");
+	});
 });

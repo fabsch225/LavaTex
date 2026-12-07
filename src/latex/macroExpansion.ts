@@ -27,8 +27,48 @@ function extractBalanced(text: string, start: number): { content: string; end: n
 }
 
 const DEF_START = /\\(?:new|renew)command\*?\{\\([a-zA-Z]+)\}/g;
+const TEX_DEF = /\\def\\([a-zA-Z]+)((?:#\d)*)(?=\{)/g;
 
-/** Parses every `\newcommand`/`\renewcommand` in a note's `macros:` text into a name -> definition map. */
+/** True for a `macros:` value written as a YAML map of `name: body` pairs rather than as definitions text. */
+export function isMacroMap(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Turns the map form of `macros:` into definitions text, one per entry:
+ *
+ *     macros:
+ *       \O: "\\mathcal{O}"
+ *       norm: "\\left\\lVert #1 \\right\\rVert"
+ *
+ * The leading backslash of a name is optional, and the argument count is
+ * the highest `#n` the body uses. Each entry becomes a `\def`, which
+ * LaTeX and MathJax both read and which, unlike `\newcommand`, also
+ * takes a name LaTeX already has (`\O`, `\H`): an entry says what the
+ * command is in this document.
+ */
+export function macroMapToLatex(map: Record<string, unknown>): string {
+	return Object.entries(map)
+		.map(([key, body]) => {
+			const name = key.replace(/^\\/, "");
+			if (!/^[a-zA-Z]+$/.test(name)) {
+				throw new Error(`\`macros:\` name must be letters only: ${key}`);
+			}
+			if (typeof body !== "string") {
+				throw new Error(`\`macros:\` entry ${key} must be a string of LaTeX`);
+			}
+			let argCount = 0;
+			for (const match of body.matchAll(/#(\d)/g)) {
+				argCount = Math.max(argCount, parseInt(match[1], 10));
+			}
+			let params = "";
+			for (let n = 1; n <= argCount; n++) params += `#${n}`;
+			return `\\def\\${name}${params}{${body}}`;
+		})
+		.join("\n");
+}
+
+/** Parses every `\newcommand`/`\renewcommand`/`\def` in a note's `macros:` text into a name -> definition map. */
 export function parseMacros(macrosText: string): Map<string, MacroDef> {
 	const defs = new Map<string, MacroDef>();
 	DEF_START.lastIndex = 0;
@@ -53,6 +93,14 @@ export function parseMacros(macrosText: string): Map<string, MacroDef> {
 		if (!body) continue;
 		defs.set(name, { argCount, body: body.content });
 		DEF_START.lastIndex = body.end;
+	}
+
+	TEX_DEF.lastIndex = 0;
+	while ((match = TEX_DEF.exec(macrosText))) {
+		const body = extractBalanced(macrosText, TEX_DEF.lastIndex);
+		if (!body) continue;
+		defs.set(match[1], { argCount: match[2].length / 2, body: body.content });
+		TEX_DEF.lastIndex = body.end;
 	}
 	return defs;
 }

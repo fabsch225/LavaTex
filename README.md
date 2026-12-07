@@ -317,7 +317,10 @@ Per-document YAML frontmatter:
   (e.g. `{id: solution, name: Solution, like: proof}`) makes an unnumbered
   proof-style block instead: italic "*Solution.*" and a ∎ at the end.
 - `macros`: literal LaTeX (`\newcommand...`), inserted verbatim into the
-  preamble *and* registered as live MathJax macros (see below)
+  preamble *and* registered as live MathJax macros (see below). Also takes a
+  map of `name: body` pairs — `\O: "\\mathcal{O}"`, or
+  `norm: "\\lVert #1 \\rVert"` for one argument — where each entry becomes a
+  `\def`, so it may reuse a name LaTeX already has (`\O`, `\H`)
 - `bibliography-raw`: literal LaTeX (e.g. a `thebibliography` block), inserted
   after the body. Normally left unset — see "Citations" below, which fills
   this in automatically from whatever sources the note actually cites.
